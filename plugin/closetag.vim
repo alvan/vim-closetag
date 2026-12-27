@@ -35,13 +35,20 @@ fun! s:Initial()
     let g:closetag_xhtml_filetypes = substitute(g:closetag_xhtml_filetypes, '\s*,\s\+', ',', 'g')
 
     if g:closetag_shortcut != ''
-        exec "au User vim-closetag inoremap <silent> <buffer> " . g:closetag_shortcut . " ><Esc>:call <SID>CloseIt()<Cr>"
+        if "\<Ignore>" !=# '<Ignore>'
+            inoremap <silent> <expr> <Plug>(closetag-trigger) <SID>CloseTagKeys()
+            " Let previous Insert-mode keys take effect before checking for a tag.
+            let l:map = 'imap <silent> <buffer> ' . g:closetag_shortcut . ' <Ignore><Plug>(closetag-trigger)'
+        else
+            let l:map = 'inoremap <silent> <buffer> ' . g:closetag_shortcut . ' ><Esc>:call <SID>CloseIt()<Cr>'
+        en
+        exec 'au User vim-closetag ' . l:map
 
         if g:closetag_filetypes != ''
-            exec "au FileType " . g:closetag_filetypes . " inoremap <silent> <buffer> " . g:closetag_shortcut . " ><Esc>:call <SID>CloseIt()<Cr>"
+            exec 'au FileType ' . g:closetag_filetypes . ' ' . l:map
         en
         if g:closetag_filenames != ''
-            exec "au BufNewFile,Bufread " . g:closetag_filenames . " inoremap <silent> <buffer> " . g:closetag_shortcut . " ><Esc>:call <SID>CloseIt()<Cr>"
+            exec 'au BufNewFile,Bufread ' . g:closetag_filenames . ' ' . l:map
         en
     en
 
@@ -238,6 +245,20 @@ fun! s:InValidRegion()
 
     " not in a valid region; cancel
     retu 0
+endf
+
+fun! s:CloseTagKeys()
+    if get(b:, 'closetag_disabled', 0)
+        return '>'
+    en
+
+    " Ignore a '>' immediately before the cursor for the '>>' shortcut.
+    let [lnum, column] = searchpos('<\|\(=\)\@<!>\%(\%#\)\@!', 'bnW')
+    if lnum == 0 || getline(lnum)[column - 1] !=# '<'
+        return '>'
+    en
+
+    return ">\<Esc>:call " . expand('<SID>') . "CloseIt()\<Cr>"
 endf
 
 fun! s:CloseIt()
